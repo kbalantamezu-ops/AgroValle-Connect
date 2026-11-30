@@ -81,7 +81,7 @@ jobs:
           fi
 
           if [[ "$STAGING_DB_URL" == *"-pooler"* ]]; then
-            echo "::warning::STAGING_DB_URL usa el endpoint -pooler de Neon; con ddl-auto=update se recomienda el host directo."
+            echo "::warning::STAGING_DB_URL usa el endpoint -pooler de Neon; con Flyway y ddl-auto=validate se recomienda el host directo."
           fi
 
           if [ "${#JWT_SECRET_KEY}" -lt 32 ]; then

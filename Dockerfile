@@ -2,7 +2,7 @@ FROM eclipse-temurin:17-jdk AS build
 
 WORKDIR /workspace
 COPY .mvn/ .mvn/
-COPY mvnw pom.xml checkstyle.xml lombok.config ./
+COPY mvnw pom.xml lombok.config ./
 RUN chmod +x mvnw && ./mvnw -B -DskipTests dependency:go-offline
 
 COPY src/ src/

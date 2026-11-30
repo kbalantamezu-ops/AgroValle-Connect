@@ -2,9 +2,9 @@
 
 ![Build Status](https://img.shields.io/github/actions/workflow/status/kbalantamezu-ops/AgroValle-Connect/ci.yml?branch=main&label=build)
 ![Java](https://img.shields.io/badge/Java-17-orange)
-![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.1-brightgreen)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5.16-brightgreen)
 ![Tests](https://img.shields.io/badge/tests-103%20passing-success)
-![Coverage](https://img.shields.io/badge/coverage-81%25%20instructions-success)
+![Coverage](https://img.shields.io/badge/coverage-93%25%20instructions-success)
 
 > El badge de build refleja el pipeline de GitHub Actions definido en `.github/workflows/ci.yml`.
 > Estado verificado: `./mvnw clean verify` en verde, Checkstyle sin violaciones y cobertura superior al 60%.
@@ -36,8 +36,8 @@ El Valle del Cauca es una despensa agrícola con municipios de alta vocación ag
 
 ## Stack Tecnológico
 
-- **Backend**: Java 17, Spring Boot 4.1.1, Spring Data JPA, Maven
-- **Base de datos**: PostgreSQL en el perfil `postgres`; H2 en memoria para desarrollo y pruebas
+- **Backend**: Java 17, Spring Boot 3.5.16, Spring Data JPA, Maven
+- **Base de datos**: PostgreSQL en el perfil `postgres`, versionada con **Flyway**; H2 en memoria para desarrollo y pruebas
 - **Frontend**: HTML5, CSS3 y JavaScript vanilla servidos desde `src/main/resources/static`
 - **Arquitectura**: MVC por capas (`controller` → `service` → `repository` → `entity`), con DTOs y patrones Strategy/Factory en fletes
 - **Seguridad**: Spring Security con JWT HS256 (Nimbus), BCrypt y autorización por roles/propiedad
@@ -64,7 +64,7 @@ src/main/java/com/agrovalle/agrovalle_connect/
 ### Diagramas de diseño
 
 Los diagramas de componentes, despliegue, secuencia, entidad-relación y capas MVC
-están en [`docs/architecture/images/`](docs/architecture/images/README.md), en formato
+están en [`docs/architecture/diagramas-uml.md`](docs/architecture/diagramas-uml.md), en formato
 Markdown + Mermaid para que se rendericen directamente en GitHub y evolucionen
 junto con el código.
 
@@ -128,7 +128,9 @@ En GitHub Actions deben existir los secretos `STAGING_DB_URL`, `STAGING_DB_USER`
 `STAGING_DB_PASSWORD`, `JWT_SECRET_KEY` y `DEPLOY_HOOK_URL`. La variable opcional
 `STAGING_APP_URL` (repository variable) habilita el smoke test automático contra Render.
 
-El esquema de Staging se crea con `docs/diseno/schema.sql` en la consola SQL de Neon. Las decisiones
+El esquema de Staging lo aplica **Flyway** desde `src/main/resources/db/migration` al arrancar la
+aplicación. En una base existente creada antes de Flyway se usa `baseline-on-migrate` para registrar
+la versión 1 y, desde ese momento, Hibernate solo valida (`ddl-auto=validate`). Las decisiones
 de arquitectura del despliegue están documentadas en
 [`docs/architecture-decisions/ADR-001-despliegue-staging-paas.md`](docs/architecture-decisions/ADR-001-despliegue-staging-paas.md)
 y la evidencia del laboratorio en [`sprints/sprint-3/sprint-3-review.md`](sprints/sprint-3/sprint-3-review.md).
@@ -238,11 +240,11 @@ Implementado y verificado:
 - Autenticación JWT con roles (`ADMIN`, `AGRICULTOR`, `COMPRADOR`), autorización por propiedad y frontend de login.
 - Edición y eliminación de productos con autorización por propietario y bloqueo de borrado cuando hay pedidos asociados.
 - Perfil `staging`, endpoint de salud `/api/v1/estado` y pipeline de despliegue continuo a Render con GitHub Actions.
-- Script de esquema para PostgreSQL en `docs/diseno/schema.sql` y ADR del despliegue en `docs/architecture-decisions/`.
+- Esquema PostgreSQL versionado con Flyway (`src/main/resources/db/migration`) y validación de entidades con Hibernate.
+- ADR del despliegue en `docs/architecture-decisions/`.
 
 Siguientes pasos recomendados:
 
-- Migraciones de base de datos con Flyway o Liquibase para reemplazar `ddl-auto=update`.
 - Concurrencia de stock y paginación de listados.
 
 ## Estrategia de Ramas: GitFlow
@@ -298,7 +300,7 @@ Para activar Husky localmente, cada integrante debe ejecutar `npm install` desde
  
 El equipo gestiona el flujo de trabajo de cada sprint en un tablero de **GitHub Projects** vinculado a este repositorio.
 
-**Tablero:** [GitHub Projects del repositorio](https://github.com/kbalantamezu-ops/AgroValle-Connect/projects)
+**Tablero:** [Proyecto Agrovalle Connect](https://github.com/users/kbalantamezu-ops/projects/1)
 
 **Issues:** [Historias de usuario y tareas](https://github.com/kbalantamezu-ops/AgroValle-Connect/issues)
  

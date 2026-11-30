@@ -4,6 +4,24 @@ Todos los cambios relevantes del proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) y
 [Versionamiento Semántico](https://semver.org/lang/es/).
 
+## [3.0.0] - 2026-11-30
+
+### Cambiado
+
+- Migración del backend a **Spring Boot 3.5.16** manteniendo Java 17 LTS.
+- Sustitución de los starters de Spring Boot 4 por los equivalentes de Spring Boot 3 (`spring-boot-starter-web`, `spring-boot-starter-test`).
+- Adaptación de imports a Jackson 2 y a `AutoConfigureMockMvc` de Spring Boot 3.
+
+### Agregado
+
+- **Flyway** como gestor del esquema PostgreSQL, con `V1__schema_inicial.sql` alineado al modelo JPA.
+- Validación del esquema con `ddl-auto=validate` en los perfiles `postgres` y `staging`, y `baseline-on-migrate` para bases existentes.
+- Documentación de migraciones y enlaces actualizados a los diagramas Mermaid y al tablero de GitHub Projects.
+
+### Corregido
+
+- El `Dockerfile` ya no depende de un `checkstyle.xml` en la raíz del repositorio.
+
 ## [1.4.0] - 2026-11-12
 
 ### Agregado

@@ -45,7 +45,7 @@ En Render se configuran además `SPRING_PROFILES_ACTIVE=staging` y, opcionalment
 
 ### Estructura de la base de datos
 
-El esquema de Staging se crea con `docs/diseno/schema.sql` en la consola SQL de Neon. El perfil `staging` mantiene `ddl-auto=update` para que Hibernate pueda completar ajustes menores, pero la fuente de verdad del esquema es el script versionado. La adopción de Flyway o Liquibase queda como evolución futura para reemplazar este paso manual.
+El esquema de Staging se versiona con **Flyway** en `src/main/resources/db/migration`. Al arrancar, Flyway aplica las migraciones pendientes y Hibernate solo valida que las entidades coincidan (`ddl-auto=validate`). En una base creada antes de adoptar Flyway, `baseline-on-migrate` registra la versión 1 sin volver a ejecutar el esquema existente. La fuente de verdad del modelo es la migración versionada, no un script manual en la consola de Neon.
 
 ## Consecuencias y Mantenibilidad
 
