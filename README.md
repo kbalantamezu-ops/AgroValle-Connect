@@ -103,36 +103,42 @@ La aplicación queda disponible en `http://localhost:8080`:
 
 La consola de H2 está disponible en `/h2-console` (JDBC URL `jdbc:h2:mem:agrovalle`, usuario `sa`).
 
-### Despliegue en Staging (CD)
+### Despliegue en Producción (CD)
 
-El ambiente de preproducción corre en **Render** con PostgreSQL gestionado en **Neon** y se despliega
+El ambiente de Producción corre en **Render** con PostgreSQL gestionado en **Neon** y se despliega
 automáticamente desde `main` mediante GitHub Actions:
 
 ```text
 push a main → ./mvnw clean verify → deploy hook de Render → smoke test /api/v1/estado
 ```
 
-El perfil `staging` vive en `src/main/resources/application-staging.yml` y toma toda su configuración
-de variables de entorno:
+El perfil `production` vive en `src/main/resources/application-production.yml` y toma toda su
+configuración de variables de entorno. El perfil `staging` se conserva como alias compatible para
+despliegues existentes y también reporta `entorno: produccion`.
 
 | Variable | Uso |
 | --- | --- |
-| `SPRING_PROFILES_ACTIVE` | Debe ser `staging` en Render. |
-| `STAGING_DB_URL` | Cadena JDBC de Neon (con `sslmode=require`). |
-| `STAGING_DB_USER` | Rol de PostgreSQL de Staging. |
-| `STAGING_DB_PASSWORD` | Contraseña del rol de Staging. |
+| `SPRING_PROFILES_ACTIVE` | `production` en Render (el alias `staging` sigue siendo válido). |
+| `PRODUCTION_DB_URL` | Cadena JDBC de Neon (con `sslmode=require`). Respaldo: `STAGING_DB_URL`. |
+| `PRODUCTION_DB_USER` | Rol de PostgreSQL de Producción. Respaldo: `STAGING_DB_USER`. |
+| `PRODUCTION_DB_PASSWORD` | Contraseña del rol de Producción. Respaldo: `STAGING_DB_PASSWORD`. |
 | `JWT_SECRET_KEY` | Secreto HS256 de al menos 32 caracteres. |
 | `APP_SEED_DEMO_DATA` | `true` solo para demos con datos de ejemplo. |
 
-En GitHub Actions deben existir los secretos `STAGING_DB_URL`, `STAGING_DB_USER`,
-`STAGING_DB_PASSWORD`, `JWT_SECRET_KEY` y `DEPLOY_HOOK_URL`. La variable opcional
-`STAGING_APP_URL` (repository variable) habilita el smoke test automático contra Render.
+En GitHub Actions deben existir los secretos `PRODUCTION_DB_URL`, `PRODUCTION_DB_USER`,
+`PRODUCTION_DB_PASSWORD`, `JWT_SECRET_KEY` y `DEPLOY_HOOK_URL`. Si el repositorio aún usa los
+nombres históricos `STAGING_DB_*`, el pipeline los acepta como respaldo. La variable opcional
+`PRODUCTION_APP_URL` (o `STAGING_APP_URL`) define la URL del smoke test; si no existe se usa
+`https://agrovalle-connect-mrv2.onrender.com`.
 
-El esquema de Staging lo aplica **Flyway** desde `src/main/resources/db/migration` al arrancar la
+El smoke test exige `"estado":"OK"` y `"entorno":"produccion"`, de modo que confirma que el
+despliegue realmente se actualizó y no solo que el servicio anterior sigue en pie.
+
+El esquema de Producción lo aplica **Flyway** desde `src/main/resources/db/migration` al arrancar la
 aplicación. En una base existente creada antes de Flyway se usa `baseline-on-migrate` para registrar
 la versión 1 y, desde ese momento, Hibernate solo valida (`ddl-auto=validate`). Las decisiones
 de arquitectura del despliegue están documentadas en
-[`docs/architecture-decisions/ADR-001-despliegue-staging-paas.md`](docs/architecture-decisions/ADR-001-despliegue-staging-paas.md)
+[`docs/architecture-decisions/ADR-001-despliegue-produccion-paas.md`](docs/architecture-decisions/ADR-001-despliegue-produccion-paas.md)
 y la evidencia del laboratorio en [`sprints/sprint-3/sprint-3-review.md`](sprints/sprint-3/sprint-3-review.md).
 
 ### Variables de entorno

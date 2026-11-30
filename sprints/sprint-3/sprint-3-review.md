@@ -1,5 +1,11 @@
 # Sprint Review: Sprint 3 
 
+> **Actualización (2026-11-30):** el servicio se promovió a **Producción**. El perfil vigente es
+> `application-production.yml`, el pipeline se llama **Continuous Deployment (CD) - Production
+> Pipeline** y `GET /api/v1/estado` incluye `entorno` y `version`. Este documento conserva la
+> evidencia original del Sprint 3; la configuración actual está en el
+> [ADR-001 de Producción](../../docs/architecture-decisions/ADR-001-despliegue-produccion-paas.md).
+
 ## Despliegue Continuo a Staging
 
 **Fecha:** 2026-11-12
@@ -13,7 +19,7 @@
 | Script de base de datos | `docs/diseno/schema.sql` | Completado |
 | Endpoint de salud | `GET /api/v1/estado` | Completado |
 | Pipeline de CD | `.github/workflows/cd.yml` | Completado |
-| ADR de despliegue | `docs/architecture-decisions/ADR-001-despliegue-staging-paas.md` | Completado |
+| ADR de despliegue | `docs/architecture-decisions/ADR-001-despliegue-produccion-paas.md` | Completado |
 | Evidencia en vivo | Este documento | Pendiente de la captura final del `200 OK` |
 
 ## Infraestructura
@@ -84,7 +90,7 @@ Respuesta esperada: `201 Created` con el usuario creado. Esto demuestra la comun
 - [x] `application-staging.yml` presente y con referencias a variables de entorno.
 - [x] Secretos `STAGING_DB_URL`, `STAGING_DB_USER`, `STAGING_DB_PASSWORD`, `JWT_SECRET_KEY` y `DEPLOY_HOOK_URL` configurados en GitHub.
 - [x] `cd.yml` ejecutado con éxito en `main`.
-- [x] ADR `ADR-001-despliegue-staging-paas.md` firmado por el equipo.
+- [x] ADR `ADR-001-despliegue-produccion-paas.md` firmado por el equipo.
 - [ ] Evidencia en vivo con URL y captura del `200 OK` (completar después del primer despliegue).
 
 ## Observaciones

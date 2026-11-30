@@ -1,4 +1,4 @@
-name: Continuous Deployment (CD) - Staging Pipeline
+name: Continuous Deployment (CD) - Production Pipeline
 
 on:
   push:
@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: cd-staging
+  group: cd-production
   cancel-in-progress: false
 
 jobs:
@@ -40,24 +40,26 @@ jobs:
           name: jacoco-report
           path: target/site/jacoco
 
-  deploy-to-staging:
-    name: Deploy Application to Staging Cloud
+  deploy-to-production:
+    name: Deploy Application to Production
     needs: verify-and-test
     runs-on: ubuntu-latest
     environment:
+      # Se conserva el nombre histórico del entorno de GitHub para no perder sus secretos.
+      # El servicio desplegado es el entorno de Producción.
       name: staging
-      url: ${{ vars.STAGING_APP_URL }}
+      url: ${{ vars.PRODUCTION_APP_URL || vars.STAGING_APP_URL || 'https://agrovalle-connect-mrv2.onrender.com' }}
     steps:
       - name: Validate required GitHub Secrets
         env:
-          STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
-          STAGING_DB_USER: ${{ secrets.STAGING_DB_USER }}
-          STAGING_DB_PASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
+          PRODUCTION_DB_URL: ${{ secrets.PRODUCTION_DB_URL || secrets.STAGING_DB_URL }}
+          PRODUCTION_DB_USER: ${{ secrets.PRODUCTION_DB_USER || secrets.STAGING_DB_USER }}
+          PRODUCTION_DB_PASSWORD: ${{ secrets.PRODUCTION_DB_PASSWORD || secrets.STAGING_DB_PASSWORD }}
           JWT_SECRET_KEY: ${{ secrets.JWT_SECRET_KEY }}
           DEPLOY_HOOK_URL: ${{ secrets.DEPLOY_HOOK_URL }}
         run: |
           faltantes=0
-          for nombre in STAGING_DB_URL STAGING_DB_USER STAGING_DB_PASSWORD JWT_SECRET_KEY DEPLOY_HOOK_URL; do
+          for nombre in PRODUCTION_DB_URL PRODUCTION_DB_USER PRODUCTION_DB_PASSWORD JWT_SECRET_KEY DEPLOY_HOOK_URL; do
             if [ -z "${!nombre}" ]; then
               echo "::error::Falta configurar el secreto $nombre en GitHub Actions."
               faltantes=1
@@ -67,21 +69,21 @@ jobs:
             exit 1
           fi
 
-          case "$STAGING_DB_URL" in
+          case "$PRODUCTION_DB_URL" in
             jdbc:postgresql://*) ;;
             *)
-              echo "::error::STAGING_DB_URL debe empezar por jdbc:postgresql:// (Neon entrega postgresql://)."
+              echo "::error::PRODUCTION_DB_URL debe empezar por jdbc:postgresql:// (Neon entrega postgresql://)."
               exit 1
               ;;
           esac
 
-          if [[ "$STAGING_DB_URL" == *"@"* ]]; then
-            echo "::error::STAGING_DB_URL no debe incluir usuario ni contrasena; usa STAGING_DB_USER y STAGING_DB_PASSWORD."
+          if [[ "$PRODUCTION_DB_URL" == *"@"* ]]; then
+            echo "::error::PRODUCTION_DB_URL no debe incluir usuario ni contrasena; usa PRODUCTION_DB_USER y PRODUCTION_DB_PASSWORD."
             exit 1
           fi
 
-          if [[ "$STAGING_DB_URL" == *"-pooler"* ]]; then
-            echo "::warning::STAGING_DB_URL usa el endpoint -pooler de Neon; con Flyway y ddl-auto=validate se recomienda el host directo."
+          if [[ "$PRODUCTION_DB_URL" == *"-pooler"* ]]; then
+            echo "::warning::PRODUCTION_DB_URL usa el endpoint -pooler de Neon; con Flyway y ddl-auto=validate se recomienda el host directo."
           fi
 
           if [ "${#JWT_SECRET_KEY}" -lt 32 ]; then
@@ -89,28 +91,28 @@ jobs:
             exit 1
           fi
 
-      - name: Trigger Staging Deployment Webhook
+      - name: Trigger Production Deployment Webhook
         env:
           DEPLOY_HOOK_URL: ${{ secrets.DEPLOY_HOOK_URL }}
         run: |
-          echo "Ejecutando despliegue automatico a ambiente Staging..."
-          curl --fail --silent --show-error --retry 3 --retry-delay 5 \
+          echo "Ejecutando despliegue automatico a Producción..."
+          curl --fail --silent --show-error --max-time 60 --retry 3 --retry-delay 5 \
             -X POST "$DEPLOY_HOOK_URL"
 
       - name: Smoke test against /api/v1/estado
-        if: ${{ vars.STAGING_APP_URL != '' }}
         env:
-          STAGING_APP_URL: ${{ vars.STAGING_APP_URL }}
+          APP_URL: ${{ vars.PRODUCTION_APP_URL || vars.STAGING_APP_URL || 'https://agrovalle-connect-mrv2.onrender.com' }}
         run: |
-          echo "Esperando a que Staging responda en $STAGING_APP_URL/api/v1/estado"
-          for intento in $(seq 1 20); do
-            if curl --fail --silent --show-error "$STAGING_APP_URL/api/v1/estado"; then
-              echo
-              echo "Staging respondio correctamente."
+          echo "Esperando a que Producción responda en $APP_URL/api/v1/estado"
+          for intento in $(seq 1 60); do
+            respuesta=$(curl --silent --show-error --max-time 30 "$APP_URL/api/v1/estado" || true)
+            if echo "$respuesta" | grep -q '"estado":"OK"' && echo "$respuesta" | grep -q '"entorno":"produccion"'; then
+              echo "$respuesta"
+              echo "Producción respondió correctamente."
               exit 0
             fi
-            echo "Intento $intento/20: aun no responde, esperando 15 segundos..."
+            echo "Intento $intento/60: $respuesta"
             sleep 15
           done
-          echo "::error::Staging no respondio en 5 minutos."
+          echo "::error::Producción no respondió con estado OK y entorno produccion en 15 minutos."
           exit 1

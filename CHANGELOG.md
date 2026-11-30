@@ -11,11 +11,16 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) y
 - Migración del backend a **Spring Boot 3.5.16** manteniendo Java 17 LTS.
 - Sustitución de los starters de Spring Boot 4 por los equivalentes de Spring Boot 3 (`spring-boot-starter-web`, `spring-boot-starter-test`).
 - Adaptación de imports a Jackson 2 y a `AutoConfigureMockMvc` de Spring Boot 3.
+- El pipeline de CD y el servicio de Render pasan a denominarse **Producción** (`application-production.yml`, job `deploy-to-production`).
+- El perfil `staging` se conserva como alias compatible y reporta `entorno: produccion`.
 
 ### Agregado
 
 - **Flyway** como gestor del esquema PostgreSQL, con `V1__schema_inicial.sql` alineado al modelo JPA.
-- Validación del esquema con `ddl-auto=validate` en los perfiles `postgres` y `staging`, y `baseline-on-migrate` para bases existentes.
+- Validación del esquema con `ddl-auto=validate` en los perfiles `postgres`, `staging` y `production`, y `baseline-on-migrate` para bases existentes.
+- Campos `entorno` y `version` en `GET /api/v1/estado` para verificar qué build está desplegado.
+- Smoke test de Producción que exige `"estado":"OK"` y `"entorno":"produccion"`.
+- Variables `PRODUCTION_DB_*` y `PRODUCTION_APP_URL`, con respaldo en las históricas `STAGING_*`.
 - Documentación de migraciones y enlaces actualizados a los diagramas Mermaid y al tablero de GitHub Projects.
 
 ### Corregido

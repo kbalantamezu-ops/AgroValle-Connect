@@ -31,6 +31,8 @@ public class EstadoController {
         Map<String, String> respuesta = new LinkedHashMap<>();
         respuesta.put("aplicacion", "AgroValle Connect");
         respuesta.put("perfil", perfilActivo());
+        respuesta.put("entorno", environment.getProperty("app.environment", "desarrollo"));
+        respuesta.put("version", environment.getProperty("app.version", "dev"));
 
         try (Connection conexion = dataSource.getConnection()) {
             if (conexion.isValid(2)) {
