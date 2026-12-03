@@ -53,16 +53,16 @@ flowchart LR
     A -->|JDBC| DB[("Base de datos<br/>PostgreSQL")]
 ```
 
-## 2. Despliegue en Staging (Sprint 3)
+## 2. Despliegue en Producción
 
-El ambiente de preproducción se despliega automáticamente desde la rama `main`.
+El ambiente de Producción se despliega automáticamente desde la rama `main`.
 
 ```mermaid
 flowchart LR
     DEV["Desarrollador"] -->|"push a main"| GH["GitHub Actions<br/>ci.yml + cd.yml"]
     GH -->|"quality gates OK"| R["Render<br/>Web Service (Docker)"]
     GH -.->|"deploy hook"| R
-    R -->|"JDBC · sslmode=require"| N[("Neon<br/>PostgreSQL agrovalle_staging")]
+    R -->|"JDBC · sslmode=require"| N[("Neon<br/>PostgreSQL")]
     GH -.->|"smoke test GET /api/v1/estado"| R
 ```
 

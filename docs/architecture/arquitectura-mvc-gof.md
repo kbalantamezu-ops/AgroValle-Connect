@@ -1,6 +1,6 @@
 # Arquitectura MVC en 4 Capas y Patrones GoF: AgroValle Connect
 
-Este documento explica cómo se organiza AgroValle Connect (Java 17, Spring Boot, PostgreSQL) en una arquitectura MVC de cuatro capas y qué patrones de diseño del catálogo GoF (Gang of Four) se aplican o se han previsto aplicar.
+Este documento explica cómo se organiza AgroValle Connect (Java 17, Spring Boot 3.5.16, PostgreSQL) en una arquitectura MVC de cuatro capas y qué patrones de diseño del catálogo GoF (Gang of Four) se aplican realmente en el código.
 
 ---
 
@@ -10,113 +10,147 @@ El patrón MVC separa la presentación, el control del flujo y los datos. En una
 
 ```mermaid
 flowchart TD
-    A["1. Vista<br/>Cliente HTTP: Postman, Swagger o front web"] -->|"JSON sobre HTTP"| B["2. Controlador<br/>@RestController + DTO + validación"]
-    B --> C["3. Servicio<br/>@Service: reglas de negocio"]
+    A["1. Vista<br/>Cliente HTTP: front web, Postman o Swagger"] -->|"JSON sobre HTTP"| B["2. Controlador<br/>@RestController + DTO + validación"]
+    B --> C["3. Servicio<br/>@Service: reglas de negocio y transacciones"]
     C --> D["4. Modelo y persistencia<br/>@Repository + @Entity"]
-    D -->|"JPA / JDBC"| E[("PostgreSQL")]
+    D -->|"JPA / JDBC"| E[("PostgreSQL<br/>versionado con Flyway")]
 ```
 
-| Capa | Responsabilidad | Tecnología | Ejemplo en HU-01 (Registro de Agricultores) |
+| Capa | Responsabilidad | Tecnología | Ejemplo real |
 |---|---|---|---|
-| **1. Vista** | Mostrar datos y recibir las acciones del usuario. En esta etapa la "vista" es el cliente HTTP que consume la API. | Postman, Swagger, futuro front web | Formulario o petición `POST /api/v1/auth/register` |
-| **2. Controlador** | Recibir la petición, validar los datos de entrada, delegar en el servicio y devolver la respuesta HTTP. No contiene lógica de negocio. | `@RestController`, DTO, Jakarta Validation | `AuthController` |
-| **3. Servicio** | Reglas de negocio: cifrar la contraseña, verificar unicidad, validar fechas, descontar stock. Coordina varios repositorios. | `@Service`, BCrypt | `AgricultorService` |
-| **4. Modelo y persistencia** | Entidades del dominio y acceso a datos. Representa las tablas del DER en 3FN. | `@Entity`, `@Repository`, Spring Data JPA | `Agricultor`, `AgricultorRepository` |
+| **1. Vista** | Mostrar datos y recibir las acciones del usuario. En una API REST la "vista" es el cliente HTTP y el front web. | HTML5, CSS3, JavaScript vanilla, Postman | `index.html`, `login.html`, `panel.html` |
+| **2. Controlador** | Recibir la petición, validar el DTO de entrada, delegar en el servicio y devolver la respuesta HTTP. No contiene lógica de negocio. | `@RestController`, DTO, Jakarta Validation | `PedidoController`, `ProductoController` |
+| **3. Servicio** | Reglas de negocio: validar stock, calcular subtotales y fletes, cifrar contraseñas, coordinar repositorios y transacciones. | `@Service`, `@Transactional`, BCrypt | `PedidoService`, `ProductoService`, `FleteService` |
+| **4. Modelo y persistencia** | Entidades del dominio y acceso a datos. Representa las tablas del DER. | `@Entity`, `@Repository`, Spring Data JPA, Flyway | `Pedido`, `Producto`, `PedidoRepository` |
 
 ### Reglas de dependencia
 
-1. Cada capa solo conoce a la inmediatamente inferior: Controlador → Servicio → Repositorio.
+1. Cada capa solo conoce a la inmediatamente inferior: **Controlador → Servicio → Repositorio**.
 2. El controlador nunca accede directamente a un repositorio.
 3. Las entidades no se exponen en la API: el controlador entrega y recibe **DTO**, de modo que datos como `password_hash` no salen del sistema.
 4. Las reglas de negocio viven solo en el servicio, para poder probarlas con JUnit sin levantar la base de datos.
+5. La seguridad y el manejo de errores son preocupaciones transversales: `Spring Security` protege la entrada y `GlobalExceptionHandler` traduce excepciones a respuestas JSON uniformes.
 
-### Estructura de paquetes objetivo
+### Estructura real de paquetes
 
-```
+El proyecto usa una organización por **módulo funcional**. Cada paquete agrupa sus propias capas:
+
+```text
 com.agrovalle.agrovalle_connect
-├── controller/   -> AuthController, ProductoController, PedidoController
-├── service/      -> AgricultorService, ProductoService, PedidoService
-├── repository/   -> AgricultorRepository, ProductoRepository, PedidoRepository
-├── model/        -> Agricultor, Usuario, Producto, Pedido, Municipio, Categoria
-├── dto/          -> AgricultorRegistroDTO, ProductoResultadoDTO
-└── config/       -> configuración de seguridad y beans
+├── agricultores/   -> AgricultorController, AgricultorService, AgricultorRepository, Agricultor
+├── auth/           -> AuthController, AuthService, JwtService, JwtAuthenticationFilter
+├── catalogo/       -> CatalogoController, Categoria, Municipio
+├── comun/          -> GlobalExceptionHandler, EstadoController, ApiError
+├── config/         -> SeguridadConfig, DataInitializer
+├── fletes/         -> FleteController, FleteService, EstrategiaFlete, estrategias por zona
+├── pagos/          -> MedioPagoController, MedioPago, Pago
+├── pedidos/        -> PedidoController, PedidoService, Pedido, ItemPedido, Notificacion
+├── productos/      -> ProductoController, ProductoService, Producto, PrecioService
+├── resenas/        -> ResenaController, ResenaService, Resena
+└── usuarios/       -> UsuarioController, UsuarioService, Usuario, UsuarioMapper
 ```
 
-Esta separación es la que muestran el diagrama de componentes (`diagrama-componentes.png`) y el diagrama de secuencia (`diagrama-secuencia.png`) de esta misma carpeta.
+Esta organización mantiene juntas las clases que cambian por la misma razón (cohesión por funcionalidad) y conserva la separación de capas dentro de cada módulo.
 
 ---
 
-## 2. Patrones GoF
+## 2. Patrones GoF aplicados
 
-Se seleccionaron cuatro patrones que resuelven problemas reales del producto. Dos ya están presentes por el uso de Spring y dos están previstos para historias del backlog.
+Se seleccionaron patrones que resuelven problemas reales del producto. La siguiente tabla distingue lo que está implementado de lo que es una evolución futura.
 
 | Patrón | Categoría GoF | Dónde se usa en AgroValle Connect | Estado |
 |---|---|---|---|
-| **Singleton** | Creacional | Beans `@Service`, `@Repository` y `@RestController` | Aplicado (Spring) |
-| **Facade** | Estructural | Capa de servicio frente a controladores | Aplicado |
-| **Strategy** | Comportamiento | Medios de pago (HU-06) | Previsto |
-| **Observer** | Comportamiento | Notificaciones de cambio de estado del pedido (HU-14) | Previsto |
+| **Strategy** | Comportamiento | Cálculo de fletes por zona (HU-07) | Aplicado |
+| **Builder** | Creacional | `Usuario.builder()`, `Categoria.builder()` con Lombok | Aplicado |
+| **Singleton** | Creacional | Beans `@Service`, `@Repository` y `@RestController` de Spring | Aplicado (por Spring) |
+| **Facade** | Estructural | Capa de servicio, por ejemplo `PedidoService` | Aplicado |
+| **Observer** | Comportamiento | Notificaciones de cambio de estado (HU-14) | No implementado como GoF; evolución futura con eventos |
 
-### 2.1 Singleton
+### 2.1 Strategy — cálculo de fletes por zona
 
-- **Intención:** garantizar que exista una única instancia de una clase y ofrecer un punto de acceso a ella.
-- **Aplicación:** Spring crea por defecto una sola instancia (scope `singleton`) de cada bean. `AgricultorService`, `ProductoRepository` o `AuthController` existen una sola vez y se inyectan donde se necesitan mediante inyección de dependencias.
-- **Beneficio:** ahorro de memoria y un único punto de coordinación. Obliga a que los servicios no guarden estado propio de una petición, lo que evita errores de concurrencia entre usuarios.
+**Intención:** definir una familia de algoritmos intercambiables y elegir uno en tiempo de ejecución.
 
-### 2.2 Facade
-
-- **Intención:** ofrecer una interfaz simple a un conjunto de subsistemas complejos.
-- **Aplicación:** `PedidoService` actúa como fachada para HU-09. El controlador llama a un único método (`confirmarPedido`) y el servicio coordina por dentro varios subsistemas: validar el stock de `ProductoRepository`, descontar la cantidad, registrar el `Pedido` con su `detalle_pedido` y dejar el estado inicial.
-- **Beneficio:** el controlador queda delgado, la lógica de negocio queda en un solo lugar y es más fácil de probar.
-
-### 2.3 Strategy
-
-- **Intención:** definir una familia de algoritmos intercambiables y elegir uno en tiempo de ejecución.
-- **Aplicación prevista (HU-06, Medios de Pago):** cada medio de pago (efectivo, transferencia, tarjeta) implementa una misma interfaz, y el servicio elige la estrategia según el medio que escogió el comprador.
+**Aplicación real:** `EstrategiaFlete` define el contrato; `TarifaFleteBase` centraliza el cálculo común; `FleteZonaCercanaStrategy`, `FleteZonaIntermediaStrategy` y `FleteZonaLejanaStrategy` parametrizan las tarifas y los municipios. `FleteService` recibe la lista de estrategias ordenadas con `@Order` y elige la primera que aplica al municipio.
 
 ```java
-public interface MedioPagoStrategy {
-    ResultadoPago pagar(Pedido pedido);
+public interface EstrategiaFlete {
+    String zona();
+    boolean aplicaA(String municipio);
+    BigDecimal calcular(BigDecimal pesoKg);
 }
+```
 
-@Component
-public class PagoTransferencia implements MedioPagoStrategy {
-    @Override
-    public ResultadoPago pagar(Pedido pedido) {
-        // lógica específica de la transferencia
+```java
+@Service
+public class FleteService {
+    private final List<EstrategiaFlete> estrategias;
+
+    public FleteResponse calcular(FleteRequest request) {
+        EstrategiaFlete estrategia = estrategias.stream()
+                .filter(e -> e.aplicaA(request.municipio()))
+                .findFirst()
+                .orElseThrow(() -> new RecursoNoEncontradoException(
+                        "No hay tarifa de flete para el municipio " + request.municipio()));
+        return new FleteResponse(request.municipio(), estrategia.zona(),
+                request.pesoKg(), estrategia.calcular(request.pesoKg()));
     }
 }
 ```
 
-- **Beneficio:** agregar un nuevo medio de pago no obliga a modificar el código existente (principio abierto/cerrado) y evita un `if/else` largo en el servicio.
+**Beneficio:** agregar una zona nueva no obliga a modificar `FleteService`; se crea otra clase que implemente `EstrategiaFlete` y se marca con `@Component`. Esto respeta el principio abierto/cerrado (OCP) y elimina un `if/else` creciente.
 
-### 2.4 Observer
+**Evidencia en pruebas:** `FleteEstrategiasTest`, `FleteServiceTest` y `FleteControllerTest`.
 
-- **Intención:** definir una dependencia uno-a-muchos para que, cuando un objeto cambie de estado, se notifique automáticamente a quienes dependen de él.
-- **Aplicación prevista (HU-14, Notificaciones):** cuando el estado de un pedido cambia (por ejemplo, de "en preparación" a "enviado"), el servicio publica un evento y los observadores reaccionan: uno genera la notificación del comprador y otro puede avisar al agricultor. Spring ofrece este mecanismo con `ApplicationEventPublisher` y `@EventListener`.
+### 2.2 Builder — construcción legible de entidades
+
+**Intención:** separar la construcción de un objeto complejo de su representación, permitiendo una construcción paso a paso y legible.
+
+**Aplicación real:** las entidades `Usuario` y `Categoria` usan `@Builder` de Lombok. Los mappers construyen objetos de forma explícita:
 
 ```java
-// El servicio publica el evento
-eventPublisher.publishEvent(new PedidoEstadoCambiadoEvent(pedido));
-
-// Un observador reacciona
-@EventListener
-public void alCambiarEstado(PedidoEstadoCambiadoEvent evento) {
-    // crear la notificación en la tabla notificaciones
-}
+return Usuario.builder()
+        .nombre(request.nombre())
+        .email(request.email().trim().toLowerCase())
+        .passwordHash(passwordHash)
+        .telefono(request.telefono())
+        .rol(Rol.COMPRADOR)
+        .build();
 ```
 
-- **Beneficio:** el servicio de pedidos no necesita conocer quién recibe las notificaciones. Se pueden añadir nuevos observadores sin tocar el código que cambia el estado.
+**Beneficio:** evita constructores con muchos parámetros posicionales, hace explícito qué campo se está asignando y reduce errores al crear entidades.
+
+### 2.3 Singleton — componentes gestionados por Spring
+
+**Intención:** garantizar que exista una única instancia de una clase y ofrecer un punto de acceso a ella.
+
+**Aplicación real:** Spring crea por defecto una sola instancia (scope `singleton`) de cada bean. `PedidoService`, `ProductoRepository` o `PedidoController` existen una sola vez y se inyectan por constructor donde se necesitan.
+
+**Beneficio:** ahorro de memoria y un único punto de coordinación. Los servicios no guardan estado propio de una petición, lo que evita errores de concurrencia entre usuarios.
+
+### 2.4 Facade — la capa de servicio como fachada
+
+**Intención:** ofrecer una interfaz simple a un conjunto de subsistemas complejos.
+
+**Aplicación real:** `PedidoService` actúa como fachada para la creación y gestión de pedidos. El controlador llama a un único método (`crear`, `cambiarEstado`) y el servicio coordina por dentro varios subsistemas: `ProductoRepository`, `PedidoRepository`, `NotificacionRepository`, `MedioPagoRepository`, `FleteService` y `AutorizacionService`.
+
+**Beneficio:** el controlador queda delgado, la lógica de negocio queda en un solo lugar y es más fácil de probar y de mantener.
+
+### 2.5 Observer — evolución, no implementación actual
+
+Las notificaciones de cambio de estado se persisten hoy directamente en `PedidoService` mediante `NotificacionRepository`. No se afirma que Observer esté implementado. La evolución natural es publicar un evento de dominio con `ApplicationEventPublisher` y escuchar con `@EventListener`, de modo que nuevos observadores (correo, SMS, analítica) se agreguen sin modificar el servicio de pedidos.
 
 ---
 
 ## 3. Otros patrones usados que no son GoF
 
-Estos patrones también aparecen en el proyecto, pero pertenecen a otros catálogos y por eso no se cuentan entre los cuatro anteriores:
+Estos patrones también aparecen en el proyecto, pero pertenecen a otros catálogos y por eso no se cuentan entre los anteriores:
 
-- **Repository:** `AgricultorRepository`, `ProductoRepository`, etc. encapsulan el acceso a datos.
+- **Repository:** `AgricultorRepository`, `ProductoRepository`, `PedidoRepository`, etc. encapsulan el acceso a datos.
 - **DTO (Data Transfer Object):** objetos que transportan datos entre el controlador y el cliente sin exponer las entidades.
-- **Inyección de dependencias:** Spring entrega a cada clase los componentes que necesita.
+- **Mapper:** `UsuarioMapper`, `AgricultorMapper` y `ProductoMapper` convierten entre entidad y DTO.
+- **Inyección de dependencias (IoC):** Spring entrega a cada clase los componentes que necesita por constructor.
+
+---
 
 ## 4. Relación con la calidad (ISO/IEC 25010)
 
@@ -125,4 +159,17 @@ Estos patrones también aparecen en el proyecto, pero pertenecen a otros catálo
 | Separación en capas y reglas de dependencia | Mantenibilidad |
 | Lógica de negocio solo en servicios | Facilidad de prueba y fiabilidad |
 | DTO en lugar de entidades en la API | Seguridad |
-| Strategy y Observer para extender medios de pago y notificaciones | Modificabilidad |
+| Strategy para fletes | Modificabilidad y extensibilidad |
+| Flyway + `ddl-auto=validate` | Fiabilidad y consistencia de datos |
+| JWT, BCrypt y autorización por propiedad | Seguridad |
+| CI/CD con quality gates y smoke test | Desplegabilidad y confiabilidad operativa |
+
+---
+
+## 5. Trazabilidad de la calidad
+
+- **Pruebas:** 103 casos automatizados, 0 fallos, 0 errores, 0 omitidos.
+- **Cobertura:** 93,14 % de instrucciones, 69,17 % de ramas y 93,30 % de líneas (JaCoCo, corte 2026-12-03).
+- **Estilo:** 0 violaciones de Checkstyle (Google Java Style).
+- **Pipeline:** CI ejecuta Checkstyle + pruebas + JaCoCo; CD despliega a Render y valida `/api/v1/estado` con `estado=OK` y `entorno=produccion`.
+- **Evidencia:** `docs/presentacion/sustentacion-ejecutiva.md` y `docs/metrics/sprint-metrics-corte3.md`.

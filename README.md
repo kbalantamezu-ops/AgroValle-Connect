@@ -39,7 +39,7 @@ El Valle del Cauca es una despensa agrícola con municipios de alta vocación ag
 - **Backend**: Java 17, Spring Boot 3.5.16, Spring Data JPA, Maven
 - **Base de datos**: PostgreSQL en el perfil `postgres`, versionada con **Flyway**; H2 en memoria para desarrollo y pruebas
 - **Frontend**: HTML5, CSS3 y JavaScript vanilla servidos desde `src/main/resources/static`
-- **Arquitectura**: MVC por capas (`controller` → `service` → `repository` → `entity`), con DTOs y patrones Strategy/Factory en fletes
+- **Arquitectura**: MVC por capas (`controller` → `service` → `repository` → `entity`), con DTOs y patrón Strategy en fletes
 - **Seguridad**: Spring Security con JWT HS256 (Nimbus), BCrypt y autorización por roles/propiedad
 - **Calidad**: Checkstyle (Google Java Style), JUnit 5 + MockMvc + JaCoCo (cobertura mínima 60%)
 - **Automatización**: GitHub Actions y Husky (pre-commit hooks)
@@ -176,7 +176,7 @@ y la evidencia del laboratorio en [`sprints/sprint-3/sprint-3-review.md`](sprint
 | `GET` | `/auth/me` | Cuenta autenticada |
 | `POST` | `/auth/registro/comprador` | Registro de comprador con cuenta |
 | `POST` | `/auth/registro/agricultor` | Registro de agricultor con cuenta vinculada |
-| `GET` | `/estado` | Health check público usado por el pipeline de Staging |
+| `GET` | `/estado` | Health check público usado por el pipeline de Producción |
 
 ### Autenticación y roles
 
@@ -245,7 +245,7 @@ Implementado y verificado:
 - Cálculo de fletes con patrón Strategy, cotización en el checkout y flete incluido en el total del pedido.
 - Autenticación JWT con roles (`ADMIN`, `AGRICULTOR`, `COMPRADOR`), autorización por propiedad y frontend de login.
 - Edición y eliminación de productos con autorización por propietario y bloqueo de borrado cuando hay pedidos asociados.
-- Perfil `staging`, endpoint de salud `/api/v1/estado` y pipeline de despliegue continuo a Render con GitHub Actions.
+- Perfil `production` (con alias compatible `staging`), endpoint de salud `/api/v1/estado` y pipeline de despliegue continuo a Render con GitHub Actions.
 - Esquema PostgreSQL versionado con Flyway (`src/main/resources/db/migration`) y validación de entidades con Hibernate.
 - ADR del despliegue en `docs/architecture-decisions/`.
 
@@ -324,18 +324,16 @@ El equipo gestiona el flujo de trabajo de cada sprint en un tablero de **GitHub 
 
 Diagramas de diseño del proyecto en formato **Markdown + Mermaid**, listos para
 visualizarse en GitHub, GitLab, VS Code o [mermaid.live](https://mermaid.live).
-Las imágenes originales (`.png`) se conservan en esta misma carpeta como evidencia
-del proceso de diseño.
 
 ## Índice
 
-| # | Diagrama | Archivo | Tipo | Imagen original |
-| --- | --- | --- | --- | --- |
-| 1 | Componentes | [`01-componentes.md`](01-componentes.md) | UML · Componentes | `docs/architecture/images/diagrama-componentes (1).png` |
-| 2 | Despliegue | [`02-despliegue.md`](02-despliegue.md) | UML · Despliegue | `docs/architecture/images/diagrama-despliegue (1).png` |
-| 3 | Secuencia | [`03-secuencia.md`](03-secuencia.md) | UML · Secuencia | `docs/architecture/images/diagrama-secuencia (1).png` |
-| 4 | Entidad-Relación | [`04-entidad-relacion.md`](04-entidad-relacion.md) | Modelo de datos (DER) | `docs/architecture/images/modelo-entidad-relacion.png` |
-| 5 | Arquitectura en capas | [`05-arquitectura-capas.md`](05-arquitectura-capas.md) | UML · Paquetes / capas | `docs/architecture/arquitectura-mvc-gof.md` |
+| # | Documento | Archivo | Tipo |
+| --- | --- | --- | --- |
+| 1 | Componentes, despliegue, secuencia, DER y capas | [`docs/architecture/diagramas-uml.md`](docs/architecture/diagramas-uml.md) | UML + Mermaid |
+| 2 | Arquitectura MVC 4 capas y patrones GoF | [`docs/architecture/arquitectura-mvc-gof.md`](docs/architecture/arquitectura-mvc-gof.md) | Documento técnico |
+| 3 | Modelo de datos | [`docs/diseno/modelo-datos.md`](docs/diseno/modelo-datos.md) | DER |
+| 4 | Sustentación ejecutiva | [`docs/presentacion/sustentacion-ejecutiva.md`](docs/presentacion/sustentacion-ejecutiva.md) | Presentación con guion |
+| 5 | Métricas del corte 3 | [`docs/metrics/sprint-metrics-corte3.md`](docs/metrics/sprint-metrics-corte3.md) | Reporte de métricas |
 
 ## Cómo visualizarlos
 
@@ -348,8 +346,8 @@ del proceso de diseño.
 - Los nombres de clases, tablas y endpoints coinciden con el código y el esquema reales.
 - El diagrama de secuencia usa las rutas implementadas (`/api/v1/auth/registro/agricultor`),
   no las rutas de ejemplo del enunciado.
-- El DER refleja el modelo de diseño completo; el script `docs/diseno/schema.sql`
-  es una versión simplificada para el ambiente de Staging.
+- El DER refleja el modelo de diseño completo; el esquema de Producción se versiona con
+  **Flyway** en `src/main/resources/db/migration`.
 
  
 ### Políticas explícitas
